@@ -1,0 +1,123 @@
+To achieve this in Java, you need to rely on the mechanism that Set (specifically HashSet) uses to determine uniqueness(id and email).
+
+By default, Java objects are only considered "equal" if they occupy the exact same spot in memory. To change this so that equality is based on ID and Email, you must override two methods in your Employee class: equals() and hashCode().
+
+Here is the step-by-step solution.
+
+The Standard Solution: Overriding equals and hashCode
+You must implement both methods. If you only implement equals, the HashSet will still treat them as different objects because their hash codes will likely differ.
+
+1. The Employee Class
+Java
+
+import java.util.Objects;
+
+public class Employee {
+    private int id;
+    private String email;
+    private String name;
+
+    public Employee(int id, String email, String name) {
+        this.id = id;
+        this.email = email;
+        this.name = name;
+    }
+
+    // Getters and Setters...
+
+    // --- CRITICAL PART STARTS HERE ---
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true; // Check reference equality
+        if (o == null || getClass() != o.getClass()) return false; // Check class type
+        
+        Employee employee = (Employee) o;
+        
+        // Compare ID and Email
+        return id == employee.id && 
+               Objects.equals(email, employee.email);
+    }
+
+    @Override
+    public int hashCode() {
+        // Generate hash based ONLY on ID and Email
+        return Objects.hash(id, email);
+    }
+}
+2. Usage Example
+Here is how the Set behaves after adding the code above.
+
+Java
+
+import java.util.HashSet;
+import java.util.Set;
+
+public class Main {
+    public static void main(String[] args) {
+        Set<Employee> employees = new HashSet<>();
+
+        // Employee 1
+        employees.add(new Employee(101, "john@example.com", "John Doe"));
+
+        // Employee 2: Same ID and Email, but different Name
+        // This will be considered a DUPLICATE and NOT added.
+        employees.add(new Employee(101, "john@example.com", "Johnny D"));
+
+        // Employee 3: Different ID
+        employees.add(new Employee(102, "jane@example.com", "Jane Doe"));
+
+        System.out.println("Set Size: " + employees.size()); 
+        // Output will be 2 (Employee 1 and 3)
+    }
+}
+Alternative 1: Using Lombok (Less Boilerplate)
+If you are using the Lombok library, you can save time by using an annotation. You can strictly specify which fields to use for equality.
+
+Java
+
+import lombok.EqualsAndHashCode;
+
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
+public class Employee {
+    
+    @EqualsAndHashCode.Include // Include ID
+    private int id;
+    
+    @EqualsAndHashCode.Include // Include Email
+    private String email;
+    
+    private String name; // Ignored in comparison
+}
+Alternative 2: Using a TreeSet (If you can't edit the Class)
+If the Employee class comes from a third-party library and you cannot modify the source code to add equals/hashCode, you can use a TreeSet with a custom Comparator.
+
+Note: This will also sort your employees.
+
+Java
+
+import java.util.Comparator;
+import java.util.TreeSet;
+
+public class Main {
+    public static void main(String[] args) {
+        // Define the rule: Compare by ID, then by Email
+        Comparator<Employee> comparator = Comparator
+                .comparingInt(Employee::getId)
+                .thenComparing(Employee::getEmail);
+
+        // Pass the comparator to the TreeSet constructor
+        Set<Employee> employees = new TreeSet<>(comparator);
+
+        employees.add(new Employee(1, "a@test.com", "Bob"));
+        employees.add(new Employee(1, "a@test.com", "Bobby")); // Duplicate ignored based on comparator
+
+        System.out.println(employees.size()); // Output: 1
+    }
+}
+Summary of Rules
+If equals() returns true, then hashCode() must return the same integer for both objects.
+
+If you omit hashCode(), the Set will look at the memory addresses, see they are different, and store duplicates even if equals() claims they are the same.
+
+Only include fields in these methods that determine "Business Identity" (in your case, id and email).
